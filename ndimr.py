@@ -17,18 +17,12 @@ X = U S W^T: the eigenvectors of Y are U and its eigenvalues S^2 / g, so
 Cost is O(n_cells^2) memory and O(n_cells^3) time, twice (data + shuffle).
 """
 
-import argparse
-import sys
-from pathlib import Path
-
 import h5py
 import numpy as np
 import pandas as pd
 from scipy import sparse
+from obkit import cli
 from randomly_fast import RmFast
-
-sys.path.insert(0, str(Path(__file__).parent / "src"))  # vendored `common` (src/common)
-from common import cli  # noqa: E402
 
 # ponytail: CPU ceiling. Measured on tenx-0020k subsamples (5k/10k/15k cells,
 # ~17k genes): peak RSS ~ 2.4 n^2 + 5.8 n*g float64 (Wisharts + eigh vs. dense
@@ -39,14 +33,15 @@ MAX_CELLS = 40000
 
 
 def parse_args():
-    p = argparse.ArgumentParser(description="NDIMR module: randomly")
-    cli.add_base_args(p)              # --output_dir, --name
-    cli.add_stage_args(p, "NDIMR")    # --normalized_h5, from the plan's schema
-    p.add_argument("--random_seed", type=int, default=0,
-                   help="seed of the column shuffle behind the Marchenko-Pastur fit")
-    p.add_argument("--backend", choices=["numpy", "cupy"], default="numpy",
-                   help="eigh on CPU (scipy) or GPU (cupy, float64)")
-    return p.parse_args()
+    return (
+        cli.schema("src/common/schema/NDIMR.json")   # --normalized_h5, from the plan's schema
+        .params(
+            random_seed=int,   # seed of the column shuffle behind the Marchenko-Pastur fit
+            backend=cli.param(str, choices=["numpy", "cupy"]),   # eigh on CPU (scipy) or GPU (cupy, float64)
+        )
+        .outputs("embedding_tsv", "loadings_tsv")   # --output id=PATH, one per id
+        .parse()
+    )
 
 
 def read_tenx(path):
@@ -101,10 +96,10 @@ def main():
         raise ValueError("no components above the Tracy-Widom edge: no signal to embed")
     embedding, loadings = embed(rm)
 
-    out = Path(args.output_dir)
-    out.mkdir(parents=True, exist_ok=True)
-    embedding.to_csv(out / f"{args.name}_embedding.tsv", sep="\t", index_label="cell_id")
-    loadings.to_csv(out / f"{args.name}_loadings.tsv", sep="\t", index_label="gene")
+    for path in args.outputs.values():
+        path.parent.mkdir(parents=True, exist_ok=True)
+    embedding.to_csv(args.outputs["embedding_tsv"], sep="\t", index_label="cell_id")
+    loadings.to_csv(args.outputs["loadings_tsv"], sep="\t", index_label="gene")
 
 
 if __name__ == "__main__":

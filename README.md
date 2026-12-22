@@ -21,13 +21,15 @@ Marchenko-Pastur null is untested.
 
 `randomly/` is upstream `e8730f8` vendored and patched (see `randomly/UPSTREAM`).
 
-The shared args (`--output_dir`, `--name` and the NDIMR stage I/O) come from the
-plan's JSON schemas shipped in `src/common/`; `pixi run -e dev sync` refreshes them.
+The command line is `obkit.cli` (omnibenchmark api 0.8): the stage input comes from
+the plan's JSON schema in `src/common/schema/` (`pixi run -e dev sync` refreshes
+it), each output is a named `--output id=PATH`, and every parameter is required.
 
 ```bash
 pixi run check
-pixi run python ndimr.py --output_dir out --name <dataset> \
-  --normalized_h5 <d>_normalized.h5 --random_seed 42
+pixi run python ndimr.py --normalized_h5 <d>_normalized.h5 \
+  --random_seed 42 --backend numpy \
+  --output embedding_tsv=out/embedding.tsv --output loadings_tsv=out/loadings.tsv
 ```
 
 `--random_seed` seeds the column shuffle behind the Marchenko-Pastur fit.
